@@ -18,12 +18,12 @@ rather than inferred from the flag's name.
 
 ## 2. Where the flag lives today
 
-- [configuration.md](../configuration.md): *"`classify = false` selects
+- [configuration.md](../design/configuration.md): *"`classify = false` selects
   deterministic root routing. `classify = true` permits semantic refinement
   consistent with the global mode. Whether this flag also opts out of later
   grouping must be defined explicitly; do not silently overload it into
   another consent mechanism."*
-- [technical-design.md §13](../technical-design.md): *"Whether this flag also
+- [technical-design.md §13](../design/technical-design.md): *"Whether this flag also
   opts out of later grouping is unresolved and must not be inferred from its
   name."* The same section states: *"Files LzyFlow places can participate in
   later dynamic grouping."*

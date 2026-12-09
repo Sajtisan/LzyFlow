@@ -172,7 +172,7 @@ Before opening a pull request, run the complete solution test suite.
 
 Technical-design Revision 8 records reviewed product requirements. TUI setup, noninteractive CLI setup/operation, adaptive grouping, adoption scope, grace, and temporary exclusion must not be presented as implemented solely because their documentation exists.
 
-The assessed thesis subset, models, dataset, roster, and numeric targets are selected in the [decision records](adr/README.md) (ADR-0001 through ADR-0005). Do not reinstate the option catalogue as a build/release checklist.
+The assessed thesis subset, models, dataset, roster, and numeric targets are selected in the [decision records](../adr/README.md) (ADR-0001 through ADR-0005). Do not reinstate the option catalogue as a build/release checklist.
 
 ## Behavior verification to add with implementation
 
@@ -189,14 +189,14 @@ Use existing test layers and isolated fixtures to cover:
 - uncertain naming/placement/group actions requiring review;
 - partial multi-file execution, nested parent identity, crash recovery, and undo;
 - optional rename/merge suggestions requiring approval before execution.
-- first-run backfill over a large pre-existing watch collection, with the per-watch consent honored ([ADR-0017](adr/ADR-0017-concurrency-and-first-run.md));
-- collision surfacing as a conflict review category with `--as` resolution and no automatic renaming ([ADR-0018](adr/ADR-0018-collision-review-ux.md)).
+- first-run backfill over a large pre-existing watch collection, with the per-watch consent honored ([ADR-0017](../adr/ADR-0017-concurrency-and-first-run.md));
+- collision surfacing as a conflict review category with `--as` resolution and no automatic renaming ([ADR-0018](../adr/ADR-0018-collision-review-ux.md)).
 
-Tests must assert filesystem and durable state together. Grace-recovery and group-plan persistence schemas are decided ([ADR-0007](adr/ADR-0007-schema-and-file-identity.md)); do not simulate them with implementation-mirroring assertions that miss real failures.
+Tests must assert filesystem and durable state together. Grace-recovery and group-plan persistence schemas are decided ([ADR-0007](../adr/ADR-0007-schema-and-file-identity.md)); do not simulate them with implementation-mirroring assertions that miss real failures.
 
 ## AI experiments and Docker comparison
 
-The model catalogue and proposed research protocols are in [AI Research Plan](ai-research.md). No trained model, Dockerfile, benchmark command, or training pipeline is implemented by this documentation change.
+The model catalogue and proposed research protocols are in [AI Research Plan](../research/ai-research.md). No trained model, Dockerfile, benchmark command, or training pipeline is implemented by this documentation change.
 
 Experimental implementations may use separate branches while sharing a stable decision contract and runner. Record exact source commits and image digests rather than branch names alone. Compatible variants may later coexist behind one interface.
 
@@ -216,4 +216,4 @@ A non-mutating runner can simulate directory registration and regrouping. Test r
 
 Only permitted training partitions supply learned prototypes, pairs, hard negatives, or teacher/synthetic training data. Split related documents before generating comparisons. Evaluation feedback becomes future context only after its prediction is logged, under an explicitly declared assisted/online protocol.
 
-Before publishing thesis results, retain raw predictions/timings, environment and action provenance, aggregate reports, and commands that reproduce the selected comparison. Docker controls do not remove hardware/power-mode variation. Numeric performance targets and the metric roster are pre-declared in [ADR-0005](adr/ADR-0005-targets-and-protocol.md) with declared denominators ([ADR-0013](adr/ADR-0013-post-review-reconciliation.md)).
+Before publishing thesis results, retain raw predictions/timings, environment and action provenance, aggregate reports, and commands that reproduce the selected comparison. Docker controls do not remove hardware/power-mode variation. Numeric performance targets and the metric roster are pre-declared in [ADR-0005](../adr/ADR-0005-targets-and-protocol.md) with declared denominators ([ADR-0013](../adr/ADR-0013-post-review-reconciliation.md)).
