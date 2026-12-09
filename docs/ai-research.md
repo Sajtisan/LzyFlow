@@ -1,6 +1,6 @@
 # AI Research Plan
 
-**Status:** Research options and evaluation direction aligned with technical-design Revision 8. No model, custom training obligation, fixed dataset size, or mandatory experiment catalogue has been selected. No benchmark results are claimed.
+**Status:** Research options and evaluation direction aligned with technical-design Revision 8. The assessed thesis roster, corpus plan, and numeric targets are selected in the [decision records](adr/README.md) (2026-12-08). No benchmark results are claimed.
 
 ## Objective and product context
 
@@ -8,7 +8,7 @@ Investigate local approaches that balance useful file organization, automatic-ac
 
 The download workflow first establishes completion and allows one minute. Files moved into `Downloads/to-be-deleted` are excluded. The AI must not override these eligibility rules, management scope, global mode, or required approval for optional rename/merge suggestions.
 
-The assessed thesis subset must still be chosen explicitly. A trained neural component is an option, not already a required contribution. Research should permit a simpler method to become the product default when evidence supports it.
+The assessed thesis subset is now chosen ([ADR-0001](adr/ADR-0001-thesis-slice-and-milestones.md) through [ADR-0005](adr/ADR-0005-targets-and-protocol.md)). A trained neural component is an option, not already a required contribution. Research should permit a simpler method to become the product default when evidence supports it.
 
 ## Organization tasks
 
@@ -30,7 +30,7 @@ Static mode uses existing folders and category roots; no classifier-proposed cre
 
 When a narrower destination is not justified but the category is confident, files can collect in its root. Group granularity can grow from a course/project folder into meaningful subgroups. Names retain recognizable information from the shared documents.
 
-There is no universal minimum count that proves a group needs a folder. Exact useful-group criteria, single-file exceptions, depth/rate limits, and scheduling are open. A related-download quiet period is a proposal, not an agreed timer. It must not be confused with the confirmed one-minute download grace period.
+There is no universal minimum count that proves a group needs a folder. Useful-group criteria, single-file exceptions, depth/rate limits, and scheduling exist as the tunable `dev-v0` profile ([ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)): a 15-minute quiet period, minimum cluster size 4, subdivision consideration at 8 members, depth ≤ 3, and no automatic single-file creation. The quiet period must not be confused with the confirmed one-minute download grace period.
 
 Initial setup obtains the global mode and independent existing-file adoption choices per destination. Both TUI and fully noninteractive CLI setup/operation are product requirements. Per-destination mode overrides and approval-based rename/merge suggestions are optional extensions.
 
@@ -41,6 +41,8 @@ The user's interest is a lightweight local model that makes structured decisions
 A question-conditioned evaluator could read normalized document/group context and supplied action/name alternatives, then return choices or scores about fit, useful grouping, creation, or review. This can be pretrained, task-adapted, or compared with simpler scorers.
 
 Official Jev is a relevant external reference for the structured-question/decision pattern. Its public documentation describes Choice, Score, and yes/no judgments through an API. A suitable downloadable local counterpart must be separately identified and checked for license, runtime requirements, task quality, and calibration. This plan does not select hosted Jev or authorize cloud inference.
+
+That check completed on 2026-12-08: Jev is hosted-only, TypeSafe has published no technical paper, and independent benchmarks (arXiv:2609.37647; arXiv:2610.03935) show strong calibrated selective prediction on short-text gist tasks but degradation on fine-grained rubric judgments and lower-resource languages; open-weight Jev-style alternatives are competitive only at multi-billion-parameter sizes. The thesis therefore uses hosted Jev as an evaluation-only reference on the public corpus and no local Jev-style product component; see [ADR-0003](adr/ADR-0003-model-roster-and-runtimes.md).
 
 Do not claim that a frozen encoder plus scorer reproduces Jev's undisclosed internal architecture, training, or general question-conditioned behavior. A schema-valid answer can still be a wrong organizational decision.
 
@@ -106,13 +108,13 @@ Keep these responsibilities conceptually distinguishable:
 
 HDBSCAN retains minimum-size/density parameters; hierarchical clustering retains linkage/cut choices. Selecting either does not eliminate every threshold or solve the product's navigation objective. Grouping algorithms can propose candidates while a separately evaluated policy decides which groups warrant folders.
 
-Names can be extracted or selected from titles, entities, or representative phrases, retaining recognizable document information. A decision model can select a supplied name without generating it. Exact transformations, language, and whether generative assistance is useful remain open.
+Names can be extracted or selected from titles, entities, or representative phrases, retaining recognizable document information. A decision model can select a supplied name without generating it. Exact transformations and language policy remain calibration details; generative naming is excluded from V1 ([ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)).
 
 Poor existing-folder similarity can indicate missing evidence or ambiguity rather than a missing destination. Evaluate usefulness, parent/name suitability, and overlap before creation. Waiting for evidence can leave a confident broad-root placement intact. A genuinely uncertain proposed action goes to review.
 
 ## Data and training discipline
 
-Dataset size, supported types/languages, topic coverage, and final annotation protocol remain open. Several hundred documents were discussed in an earlier draft; that number was not an agreed requirement.
+Dataset size, supported languages, and the annotation protocol are selected in [ADR-0004](adr/ADR-0004-evaluation-corpus.md): 300–500 public documents, EN+HU, with self plus 2–3 peer rubric raters and reported agreement. Topic coverage detail is part of the January corpus plan.
 
 If training is selected, divide related source documents/versions into training/development/calibration/test groups before deriving pairs, hard negatives, prototypes, or synthetic variations. More pairs are not more independent documents. Do not train on held-out documents or their teacher-generated variants.
 
@@ -134,7 +136,8 @@ Compare:
 - broad groups developing into useful nested subgroups;
 - similar subjects belonging to different courses/projects;
 - duplicate/overlapping or unnecessarily fragmented folders;
-- uncertain evidence, naming, and action choices.
+- uncertain evidence, naming, and action choices;
+- first-run backfill: a watch adopted over a large pre-existing collection, drained through the normal pipeline.
 
 Measure model-only quality with fixed proposals separately from complete pipeline behavior. A method unable to handle a case must report that limitation rather than silently remove it from evaluation.
 
@@ -150,13 +153,13 @@ The shared Docker environment should record exact source/image/model/data/config
 
 For the chosen study, define placement correctness, useful creation/splitting, acceptable names/parents, review, and fragmentation before final testing. Multiple names or structures may be acceptable; exact string equality is not sufficient as the sole standard.
 
-Candidate metrics include automatic precision, coverage, selective risk, per-file/action quality, useful/missed/unnecessary groups, redundancy, hierarchy stability, later reuse, naming acceptability, latency, memory, complete model size, and training effort. Numeric targets and the final roster remain open.
+Candidate metrics include automatic precision, coverage, selective risk, per-file/action quality, useful/missed/unnecessary groups, redundancy, hierarchy stability, later reuse, naming acceptability, latency, memory, complete model size, and training effort. Numeric targets are pre-declared in [ADR-0005](adr/ADR-0005-targets-and-protocol.md).
 
 A negative custom-NN result is legitimate. Prefer the product backend supported by measured trade-offs, not the most elaborate architecture. Keep the distinction between the product's required behavior and the assessed thesis scope explicit.
 
 ## Open research decisions
 
-The concrete local model, mandatory versus optional training contribution, grouping utility supervision, proposal/naming method, activity policy, limits, corpus, final variants/metrics, resource budget, export/runtime format, and thesis deliverable subset remain undecided.
+Resolved in the decision records: concrete model and runtimes ([ADR-0003](adr/ADR-0003-model-roster-and-runtimes.md)), corpus ([ADR-0004](adr/ADR-0004-evaluation-corpus.md)), targets and metrics ([ADR-0005](adr/ADR-0005-targets-and-protocol.md)), resource budget as acceptance targets, and grouping limits and activity policy as the `dev-v0` profile ([ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)). Still genuinely open: grouping-utility supervision detail, proposal/naming calibration, and the labeling rubric drafts due with the January corpus plan.
 
 ## Primary references
 

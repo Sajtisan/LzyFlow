@@ -2,7 +2,7 @@
 
 **LzyFlow** is a local-first Linux file organizer that routes downloads into appropriate destinations and adapts the folder structure as related files accumulate.
 
-> **Status:** This README describes reviewed Product V1 requirements. These are implementation targets, not a claim that the complete utility is available. The AI architecture and final thesis experiment set remain open.
+> **Status:** This README describes reviewed Product V1 requirements. These are implementation targets, not a claim that the complete utility is available. The assessed BSc thesis scope, research questions, experiment roster, corpus plan, and numeric targets are recorded in the [decision records](docs/adr/README.md).
 
 ## Organization behavior
 
@@ -25,7 +25,7 @@ Those category names are examples, not a hard-coded taxonomy.
 
 Grouping is **adaptive**: a course or project folder can later gain useful subfolders as the collection develops. Files can be regrouped after their initial placement into a category root or another managed folder.
 
-There is no universal minimum file count that automatically justifies creation. Folder creation must improve navigation and avoid unnecessary fragmentation. The exact grouping algorithm, action criteria, and limits remain open.
+There is no universal minimum file count that automatically justifies creation. Folder creation must improve navigation and avoid unnecessary fragmentation. The grouping knobs and their dev-v0 starting values are frozen as a tunable profile ([ADR-0012](docs/adr/ADR-0012-grouping-policy-dev-v0.md)), calibrated under the ADR-0005 protocol.
 
 Names retain recognizable information from the documents. Nested creation is supported; creation is not restricted to direct children of a category root.
 
@@ -37,9 +37,9 @@ Initially, one global setting selects static or dynamic mode. Per-destination mo
 
 Both **TUI setup and CLI setup are required**. Setup collects supported user-facing choices, including mode, watches, categories, destinations, and whether existing files may be managed.
 
-The existing-file choice is made **separately for each destination**. Configuring a path alone does not silently adopt its contents.
+The existing-file choice is made **separately for each destination**, and setup separately asks, per watch, whether to organize files already present, with the observed count shown ([ADR-0017](docs/adr/ADR-0017-concurrency-and-first-run.md)). Configuring a path alone does not silently adopt its contents.
 
-The CLI must support **fully noninteractive setup and operation** for integration with a larger project. Exact command flags and output formats remain implementation decisions. Both interfaces use shared application behavior and validation.
+The CLI must support **fully noninteractive setup and operation** for integration with a larger project. The command skeleton, output envelope, and exit codes are frozen in [ADR-0011](docs/adr/ADR-0011-cli-contract.md); per-command flag detail is implementation work within that skeleton. Both interfaces use shared application behavior and validation.
 
 ## Product V1 scope
 
@@ -75,11 +75,11 @@ An embedded host may call Core/Application services directly. Models return boun
 
 Candidates include embeddings and clustering, classical learned scorers, compact neural scorers, and lightweight Jev-style decision models.
 
-**No architecture, fixed dataset size, trained model, or mandatory model catalogue has been selected.** Training a custom neural component remains a scope decision. A frozen encoder plus MLP is a candidate, not a requirement.
+The assessed thesis roster is selected in [ADR-0003](docs/adr/ADR-0003-model-roster-and-runtimes.md): rule, similarity, and learned compact-scorer product candidates plus an evaluation-only hosted Jev reference on the public corpus. The broader candidate catalogue in the AI research plan remains background, not an implementation checklist.
 
 Docker comparisons are planned. Research must distinguish placement accuracy from useful grouping, naming, unnecessary creation, fragmentation, uncertainty, and resource use.
 
-The agreed product requirements and final assessed thesis deliverables are separate. The thesis subset, experiment roster, targets, and model choice must be stated when settled.
+The agreed product requirements and final assessed thesis deliverables are separate. The thesis subset, experiment roster, targets, and model choices are settled in the [decision records](docs/adr/README.md) (ADR-0001 through ADR-0005, 2026-12-08).
 
 ## Platform and installation
 
@@ -134,6 +134,7 @@ Setup obtains an explicit global mode and per-destination existing-file choices.
 - [Security](docs/security.md)
 - [Development](docs/development.md)
 - [AI Research Plan](docs/ai-research.md)
+- [Decision Records](docs/adr/README.md) — assessed thesis scope and research decisions
 
 The technical design distinguishes agreed behavior, proposed implementation details, optional extensions, and unresolved decisions.
 

@@ -18,13 +18,15 @@ Authorization: Bearer <token>
 
 Authentication answers who may control LzyFlow. It does not authorize arbitrary filesystem access. The fully noninteractive CLI must not bypass the checks used by TUI/REST actions.
 
+The token lifecycle is decided ([ADR-0019](adr/ADR-0019-v1-runtime-remainder.md)): minted at first daemon start, rotatable and revocable through `lzyflow token rotate|revoke`, no TTL — the loopback-only, user-scoped threat model does not reward expiry, and same-user compromise is a declared non-goal. A Unix-domain-socket control plane was considered and deferred there.
+
 ## Roots and management scope
 
 Every source and destination must belong to the configured roots valid for the operation. Destination configuration and existing-file adoption are separate choices.
 
 Initial setup asks whether pre-existing contents may be managed **separately for each destination**. Until that choice is obtained, do not silently reorganize existing contents. Within an excluded destination, files placed by LzyFlow or explicitly included can still be eligible under the selected policy; unrelated pre-existing files cannot join a grouping plan merely because they are nearby.
 
-A choice to include existing files authorizes organization within that scope. It does not grant automatic deletion, arbitrary root changes, or autonomous folder renaming/merging. Fine-grained exclusions and later adoption changes remain to be designed.
+A choice to include existing files authorizes organization within that scope. It does not grant automatic deletion, arbitrary root changes, or autonomous folder renaming/merging. Adoption stays per-destination in V1; changed choices go through the config flow and `lzyflow reconcile` performs the rescan; fine-grained exclusions are documented future work ([ADR-0019](adr/ADR-0019-v1-runtime-remainder.md)).
 
 ## Completion, grace, and temporary downloads
 
@@ -38,7 +40,7 @@ The user can move a file into:
 
 This subtree is excluded from organization, including recursive observation, content-based grouping, pending moves, and cleanup. Its name is not permission to delete files automatically. The user controls deletion.
 
-Recheck current location and eligibility immediately before mutation. A previously queued action must not follow a manually relocated file into this folder or re-ingest it there. Exact watcher cancellation, file identity, restart timing, and behavior when files move back out require implementation design.
+Recheck current location and eligibility immediately before mutation. A previously queued action must not follow a manually relocated file into this folder or re-ingest it there. There is no watcher to cancel ([ADR-0006](adr/ADR-0006-v1-runtime-technology.md)); file identity is path-relative with staleness snapshots, restart timing is a timestamp comparison, and a move back out is a fresh discovery ([ADR-0007](adr/ADR-0007-schema-and-file-identity.md)).
 
 No blanket notification approval or per-file temporary flag UI is required: relocation during grace is the agreed interaction.
 
@@ -53,7 +55,7 @@ For a new child:
 3. Validate the new folder label as a single path segment.
 4. Recheck identity, conflicts, and relevant current policy before creation.
 
-The parent may be an existing nested folder. Single-segment validation applies to each child name; it does not restrict organization to direct children of the root. Whether one plan can create multiple missing parent levels is unresolved and must not be inferred as arbitrary path authority.
+The parent may be an existing nested folder. Single-segment validation applies to each child name; it does not restrict organization to direct children of the root. Creation is single-level: one plan creates exactly one missing child under an existing, known, authorized parent ([ADR-0009](adr/ADR-0009-configuration-freezes.md)).
 
 Reject empty labels, absolute paths, `.`/`..`, path separators, traversal attempts, and names unsafe for the intended filesystem operation. A model returns semantic intent and a parent reference, never an executable arbitrary path.
 
@@ -63,7 +65,7 @@ Canonical checks must be combined with execution-time checks appropriate to the 
 
 Models receive normalized, bounded evidence and eligible candidates. They have no direct mutation capability. Document contents are evidence, not instructions to change scope or policy.
 
-A name should preserve recognizable document/group information. A plausible label, high similarity, or schema-valid output does not prove that creating a folder is useful. Avoid overlapping destinations and unnecessary fragmentation; exact criteria and numeric limits remain open.
+A name should preserve recognizable document/group information. A plausible label, high similarity, or schema-valid output does not prove that creating a folder is useful. Avoid overlapping destinations and unnecessary fragmentation; criteria and numeric limits exist as the tunable `dev-v0` profile ([ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)).
 
 Static mode allows existing destinations only. Dynamic mode permits confident useful nested creation and regrouping. A mode change is rechecked before pending execution.
 
@@ -81,7 +83,7 @@ Folder-level execution, identity, collision handling, and undo/reversal semantic
 
 ## No implicit overwrite
 
-Never overwrite an existing destination entry during placement, regrouping, approval, resolution, or undo. Filename conflicts require review; automatic numbered collision renaming is not part of the established V1 baseline.
+Never overwrite an existing destination entry during placement, regrouping, approval, resolution, or undo. Filename conflicts require review; automatic numbered collision renaming is not part of the established V1 baseline. Persistent collisions surface as a distinct conflict review category with explicit `resolve --as <new-name>` tie-breaking; no automatic resolution exists ([ADR-0018](adr/ADR-0018-collision-review-ux.md)).
 
 If a proposed directory appears before execution, revalidate its identity and the fixed intent rather than silently treating it as interchangeable. Serialize competing creation plans so related files do not race to create duplicate destinations.
 
@@ -110,7 +112,7 @@ Undo is a fresh validated reverse move. It must not overwrite a conflict, escape
 
 ## Cleanup
 
-The earlier V1 cleanup plan is limited to explicit policies and files durable placement history proves LzyFlow placed under those policies. Merely adopting pre-existing files is insufficient deletion provenance. Never blindly empty a destination.
+The earlier V1 cleanup plan is limited to explicit policies and files durable placement history proves LzyFlow placed under those policies. Merely adopting pre-existing files is insufficient deletion provenance; the durable representation of the matching-policy provenance is an open design item ([ADR-0015](adr/ADR-0015-NEEDS-DECISION-cleanup-provenance-and-replacement-identity.md), Part 1). Never blindly empty a destination.
 
 `Downloads/to-be-deleted` stays manually managed and excluded from automatic deletion, including through an enclosing watch's cleanup policy. The reviewed temporary-folder behavior does not authorize a scheduler or retention deadline.
 
@@ -118,7 +120,7 @@ The earlier V1 cleanup plan is limited to explicit policies and files durable pl
 
 Normal logs and classification provenance must not contain bearer tokens, document text, prompts, sensitive URL query strings, or unrelated filesystem data. Debug path logging is opt-in. Authorized review previews may show affected paths as part of a specific proposed operation.
 
-Local inference is the intended model deployment direction. No hosted Jev call, teacher labeling, or other external processing is authorized merely by listing it as a research alternative. Runtime evidence scope and research data permissions must remain explicit.
+Local inference is the intended model deployment direction. No hosted Jev call, teacher labeling, or other external processing is authorized merely by listing it as a research alternative. One narrow exception is recorded in [ADR-0003](adr/ADR-0003-model-roster-and-runtimes.md): the evaluation-only hosted Jev reference (pinned `jev-1.14.0`, never an alias) may receive only the public/synthetic evaluation corpus, never personal files, and remains non-deployable and excluded from local-resource reporting. Runtime evidence scope and research data permissions must remain explicit.
 
 ## Verification and non-goals
 

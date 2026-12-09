@@ -1,7 +1,7 @@
 # LzyFlow — V1 Technical Design
 
 **Revision:** 8<br>
-**Status:** Reviewed product behavior recorded; model selection, detailed grouping policy, and final thesis scope remain open<br>
+**Status:** Reviewed product behavior recorded; grouping-policy values remain to be calibrated (dev-v0, [ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)). The assessed BSc thesis scope, model roster, corpus plan, and numeric targets are recorded in the [decision records](adr/README.md) (2026-12-08)<br>
 **Reviewed:** 2026-11-02<br>
 **Platform:** Linux-only for V1  
 **Purpose:** Canonical V1 technical specification and implementation handoff
@@ -21,7 +21,7 @@ The core behavior is:
 
 Revision 8 records the requirements review. It supersedes the previous blanket new-folder approval rule, direct-child-only restriction, automatic static default, optional-only TUI scope, and mandatory neural-ranker selection. This document specifies intended behavior; it does not claim those features are implemented.
 
-Architecture and earlier safety foundations are retained. Detailed grouping criteria, limits, complete configuration/migration contracts, AI architecture, and final thesis deliverables remain explicitly open. See [AI Research Plan](ai-research.md).
+Architecture and earlier safety foundations are retained. Grouping criteria and limits exist as the tunable `dev-v0` profile ([ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)); the AI roster is selected ([ADR-0003](adr/ADR-0003-model-roster-and-runtimes.md)); the assessed thesis deliverables are selected ([ADR-0001 through ADR-0005](adr/README.md)); the complete configuration parser surface and REST DTOs remain open at implementation time. See [AI Research Plan](ai-research.md).
 
 ## 2. Core principles
 
@@ -29,7 +29,7 @@ Architecture and earlier safety foundations are retained. Detailed grouping crit
 2. **One standalone authority.** `lzyflowd` owns runtime state, SQLite, configuration changes, filesystem mutations, and notifications.
 3. **Deterministic filesystem boundaries.** Configuration selects the category and destination root. Classification may refine placement only inside that boundary.
 4. **Persist only durable value.** SQLite stores state required after restart, directory identity, decisions, history, and undo information. Transient filesystem facts are derived when needed.
-5. **Configuration is user intent.** TOML defines watches, rules, thresholds, destinations, cleanup, and feature toggles. SQLite does not duplicate the configuration.
+5. **Configuration is user intent.** TOML defines watches, rules, destinations, cleanup, and feature toggles; acceptance policy is an internal versioned profile ([ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)). SQLite does not duplicate the configuration.
 6. **Shared application logic.** REST, CLI, TUI, a future MCP adapter, embedded hosts, and tests use the same application operations.
 7. **Linux V1 with real seams.** Linux integration may be direct. Interfaces are introduced only for genuine platform boundaries.
 
@@ -43,7 +43,7 @@ Architecture and earlier safety foundations are retained. Detailed grouping crit
 - `Downloads/to-be-deleted` excluded from organization and automatic deletion.
 - Initial setup through both TUI and CLI, including fully noninteractive CLI setup and operation.
 - Setup asks for supported user-facing choices rather than silently choosing organization mode or adopting files.
-- Per-destination choice to include or exclude pre-existing files from management.
+- Per-destination choice to include or exclude pre-existing files from management, plus a per-watch choice for files already present at setup time ([ADR-0017](adr/ADR-0017-concurrency-and-first-run.md)).
 - One global static/dynamic mode initially.
 - Static mode uses existing destinations; dynamic mode adds useful nested creation and adaptive regrouping.
 - Broad category-root placement when confident and no specific folder fits.
@@ -60,9 +60,9 @@ Architecture and earlier safety foundations are retained. Detailed grouping crit
 - MCP adapter; it is not required for the first usable release.
 - Learned personalization, distillation, and other research extensions only if selected later.
 
-### 3.3 Decisions not frozen by this revision
+### 3.3 Decision status after the 2026-12-08 decision records
 
-No model, mandatory training contribution, experiment roster, dataset size, group/split threshold, minimum file count, depth/rate limit, or final thesis subset is selected. Exact naming transformations, multiple-missing-parent creation, adoption exclusions, grace configurability, and temporary-folder return behavior remain open.
+Model roster, experiment set, dataset, targets, and thesis subset are selected in the [decision records](adr/README.md) (ADR-0001 through ADR-0005). Group/split thresholds, minimum counts, and depth/rate limits exist as the tunable `dev-v0` profile ([ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)). New-parent creation is single-level only, grace is a fixed constant, and temporary-folder return is fresh-discovery ([ADR-0009](adr/ADR-0009-configuration-freezes.md), [ADR-0007](adr/ADR-0007-schema-and-file-identity.md)). Still open: naming-transform calibration and temporary-folder equivalents for other watches; adoption exclusions and rescans are decided ([ADR-0019](adr/ADR-0019-v1-runtime-remainder.md)).
 
 The product needs limits against fragmentation, but their types and values must be chosen explicitly. Do not treat assistant recommendations or example TOML as confirmed settings. Automatic deletion of temporary downloads and fully autonomous existing-folder renaming/merging are not part of the agreed behavior.
 
@@ -110,23 +110,23 @@ The names below are illustrative rather than frozen:
 - `LzyFlow.Daemon`: standalone runtime and REST host.
 - `LzyFlow.Cli`: CLI and TUI presentation.
 
-V1 may use ordinary .NET filesystem operations and `FileSystemWatcher` directly. Do not wrap `File.Move`, `Directory.CreateDirectory`, `File.Exists`, or similar calls merely to appear cross-platform. Genuine seams include `IDownloadOriginReader`, `INotificationService`, XDG or platform path resolution, and service installation or runtime integration.
+V1 uses ordinary .NET filesystem operations; arrival detection is the polling sweep only — no `FileSystemWatcher` ([ADR-0006](adr/ADR-0006-v1-runtime-technology.md)). Do not wrap `File.Move`, `Directory.CreateDirectory`, `File.Exists`, or similar calls merely to appear cross-platform. Genuine seams include `IDownloadOriginReader`, `INotificationService`, XDG or platform path resolution, and service installation or runtime integration.
 
 ## 5. CLI, TUI, and initial setup
 
 Both interfaces are required. TUI setup guides the user through supported settings. CLI setup provides the same choices and also supports fully noninteractive operation for a larger integrating project.
 
-Setup covers mode, watches, categories, roots, routing, existing-file adoption separately per destination, and applicable supported notification/API/policy settings. It can offer suggestions, but it must obtain the user's choices. It does not expose internal model dimensions or unfinished features as mandatory setup questions.
+Setup covers mode, watches, categories, roots, routing, existing-file adoption separately per destination, the per-watch choice to organize files already present at setup time (with the observed count shown; [ADR-0017](adr/ADR-0017-concurrency-and-first-run.md)), and applicable supported notification/API/policy settings. It can offer suggestions, but it must obtain the user's choices. It does not expose internal model dimensions or unfinished features as mandatory setup questions.
 
-The following capability map is illustrative, not frozen command grammar:
+The following capability map is the frozen command-grammar skeleton ([ADR-0011](adr/ADR-0011-cli-contract.md)); the JSON output envelope, noninteractive setup, and the exit-code table are decided there, and per-command flag detail is implementation work within that skeleton:
 
 ```text
 lzyflow
 lzyflow setup ...
 lzyflow status ...
 lzyflow review ...
-lzyflow approve <decision-id> ...
-lzyflow resolve <decision-id> ...
+lzyflow approve <file-id> ...
+lzyflow resolve <file-id> ...
 lzyflow ignore <file-id> ...
 lzyflow history ...
 lzyflow undo <operation-id> ...
@@ -134,11 +134,12 @@ lzyflow watch list|add|remove|enable|disable ...
 lzyflow category list|add|rename|remove ...
 lzyflow rule list|add|edit|remove ...
 lzyflow config show|path|validate ...
+lzyflow token rotate|revoke ...
 lzyflow reconcile ...
-lzyflow service install|start|stop|restart|status|uninstall ...
+lzyflow service install|uninstall|status ...
 ```
 
-Fully noninteractive commands must accept sufficient explicit input and report missing choices without opening prompts or a TUI. Structured results and stable exit codes are recommended; their exact schemas remain open.
+Fully noninteractive commands must accept sufficient explicit input and report missing choices without opening prompts or a TUI. Structured results and stable exit codes are frozen in [ADR-0011](adr/ADR-0011-cli-contract.md).
 
 Shared application services own validation and behavior. In standalone operation, the daemon remains the authority and thin clients use REST. Bootstrap setup with the daemon stopped needs a defined ownership mechanism so configuration writes do not race. Embedded hosts reuse application services directly.
 
@@ -183,7 +184,7 @@ Conceptual startup order:
 2. Open SQLite. If unavailable or unusable, disable autonomous filesystem mutations.
 3. Recover interrupted states and operations.
 4. Reconcile directories and managed roots.
-5. Start filesystem watchers.
+5. Start the periodic scan-diff-reconcile sweep (polling only; [ADR-0006](adr/ADR-0006-v1-runtime-technology.md)).
 6. Start the localhost REST API.
 7. Enter normal operation.
 
@@ -225,7 +226,7 @@ Observation starts stability/completion detection, not the grace timer. After co
 
 A manual move into `Downloads/to-be-deleted` cancels pending organization. No dedicated temporary flag UI or extra Pending directory is required. Temporary files must not be re-ingested from that subtree.
 
-The precise persistence/state representation of completion time and grace eligibility is not finalized. Do not invent an additional enum value or reset grace on every event without a design decision. Restart behavior must preserve the exclusion and prevent premature mutation; exact timer recovery semantics need an implementation audit.
+Completion time and grace eligibility are durable columns on `files` (`completed_at`, `grace_eligible_at`); restart recovery is a timestamp comparison with no timer state, and no grace-related enum value exists ([ADR-0007](adr/ADR-0007-schema-and-file-identity.md)).
 
 ### 9.2 Initial placement
 
@@ -270,7 +271,7 @@ The agreed grace period is **one minute after the download finishes**. It is sep
 
 The user marks a download temporary by moving it into `<Downloads>/to-be-deleted`. Files and pending work there are excluded from organization. The utility does not automatically delete them.
 
-Whether the minute is configurable, who creates the folder during setup, behavior when a file moves back out, and the policy for other watches are open. Stability counters can be transient, but implementation must determine what completion/grace information needs durability for restart correctness.
+The minute is a fixed product constant, setup provisions the folder, and a file moved back out is a fresh discovery ([ADR-0009](adr/ADR-0009-configuration-freezes.md), [ADR-0007](adr/ADR-0007-schema-and-file-identity.md)); temporary-folder equivalents for other watches remain open. Stability counters can be transient; the durable completion/grace representation is decided ([ADR-0007](adr/ADR-0007-schema-and-file-identity.md)).
 
 ## 11. Routing, adaptive grouping, and decision policy
 
@@ -289,19 +290,19 @@ Documents, Pictures, Projects, and Videos illustrate configurable roots. When a 
 
 Dynamic mode can later form related groups there or subdivide an established course/project collection. Reuse suitable existing folders. Grouping must improve navigation rather than reward one folder per file.
 
-There is no universal minimum file count. The evidence required for a useful group, single-file exceptions, subdivision criteria, activity-aware waiting, limits, and their values remain open. A quiet-period strategy is a proposal, not an agreed timer. Do not confuse that open grouping timing with the confirmed 60-second download grace period.
+There is no universal minimum file count. The evidence required for a useful group, single-file exceptions, subdivision criteria, activity-aware waiting, limits, and their values exist as the tunable `dev-v0` profile ([ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)): a 15-minute quiet period, minimum cluster size 4, subdivision consideration at 8 members, depth ≤ 3, and no automatic single-file creation. Do not confuse the quiet period with the confirmed 60-second download grace period.
 
 ### 11.3 Names, parents, and uncertainty
 
-Names must retain recognizable meaningful information from the documents, and for a group from their shared evidence. Exact substring rules, abbreviation/language policy, and extractive versus generative naming are unresolved.
+Names must retain recognizable meaningful information from the documents, and for a group from their shared evidence. Naming is extractive only (cTF-IDF-class representative phrases, ≤ 48 characters, source-language tokens preserved); generative assistance is not in V1 ([ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)). Exact substring and abbreviation rules are calibration details.
 
-A new-folder action names a known authorized parent and a validated child label. Parents can be nested beneath the configured root. Whether one plan may create multiple missing parent levels is open.
+A new-folder action names a known authorized parent and a validated child label. Parents can be nested beneath the configured root. Creation is single-level: one plan creates exactly one missing child under an existing, known, authorized parent ([ADR-0009](adr/ADR-0009-configuration-freezes.md)).
 
 Poor scores for existing folders alone do not justify creation. Insufficient evidence or ambiguous grouping can explain those scores. A useful proposed group, suitable name/parent, acceptable uncertainty, and absence of unnecessary overlap are needed before creation.
 
 ### 11.4 Progressive evidence and action confidence
 
-Lightweight evidence may include extension, filename, and available origin metadata. A semantic stage may use bounded text or another selected local model. Earlier thresholds `0.75` and `0.80` remain provisional examples; no creation threshold or trained model is selected.
+Lightweight evidence may include extension, filename, and available origin metadata. A semantic stage uses the frozen multilingual encoder over bounded text ([ADR-0003](adr/ADR-0003-model-roster-and-runtimes.md)). The thresholds `0.75`/`0.80` and margin `0.05` are owned by the tunable `dev-v0` profile ([ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)), and the trained candidate is `b3_hybrid` in the selected roster.
 
 Raw similarity, logits, and model-reported confidence are not interchangeable. Evaluate the action policy for the actual model, candidate distribution, and task. Group creation/splitting and file placement may need different acceptance criteria. If an action cannot be justified confidently, send it to review.
 
@@ -326,11 +327,11 @@ Missing or unreadable metadata is not fatal. Classification continues with filen
 
 Categories have stable keys and mutable labels; watches and rules retain stable identities. Rules establish category and authorized root, with unambiguous extension mappings. The rule model must be extended explicitly if content-aware broad-category routing needs additional semantics.
 
-Each destination independently records the user's setup choice on pre-existing-file management. Configuring a watch/root is not consent to adopt every existing file. Files LzyFlow places can participate in later dynamic grouping. Fine-grained exclusions, adoption rescans, and post-setup changes remain open.
+Each destination independently records the user's setup choice on pre-existing-file management. Configuring a watch/root is not consent to adopt every existing file. Files LzyFlow places can participate in later dynamic grouping. Adoption stays per-destination in V1; post-setup changes go through the config flow and `lzyflow reconcile` performs the rescan; fine-grained exclusions are documented future work ([ADR-0019](adr/ADR-0019-v1-runtime-remainder.md)).
 
-`classify = false` retains deterministic root routing; `classify = true` permits semantic placement under the selected mode. Whether this flag also opts out of later grouping is unresolved and must not be inferred from its name.
+`classify = false` retains deterministic root routing; `classify = true` permits semantic placement under the selected mode. Whether this flag also opts out of later grouping is unresolved and must not be inferred from its name. The decision brief is [ADR-0010](adr/ADR-0010-NEEDS-DECISION-classify-flag-grouping-semantics.md), deferred to the 2026-12-10 mentor discussion.
 
-The earlier V1 cleanup plan supports explicit `never` and `on_startup` policies; `after_days` is deferred. Cleanup is limited to files placement history proves LzyFlow placed under a matching policy. Adoption alone is not deletion provenance. `Downloads/to-be-deleted` is manually managed and excluded from automatic deletion even if an enclosing watch has cleanup settings.
+The earlier V1 cleanup plan supports explicit `never` and `on_startup` policies; `after_days` is deferred. Cleanup is limited to files placement history proves LzyFlow placed under a matching policy. Adoption alone is not deletion provenance; how the matching-policy provenance is durably represented at placement time is an open design item ([ADR-0015](adr/ADR-0015-NEEDS-DECISION-cleanup-provenance-and-replacement-identity.md), Part 1). `Downloads/to-be-deleted` is manually managed and excluded from automatic deletion even if an enclosing watch has cleanup settings.
 
 ## 14. Directory identity soft deletion and reconciliation
 
@@ -344,7 +345,7 @@ Directory identity avoids rewriting every associated file row after a path chang
 
 Normal event-driven behavior:
 
-- known directory renamed -> update `directories.path`;
+- observed directory rename -> delete+new identity semantics, like offline renames ([ADR-0006](adr/ADR-0006-v1-runtime-technology.md)); identity-preserving path updates from rename observations are not part of V1;
 - new directory under a managed destination -> register it and make it an active classifier candidate;
 - known directory deleted -> set `is_deleted = true` and `deleted_at = now`;
 - directory moved outside a managed destination -> stop treating it as an active managed candidate.
@@ -353,7 +354,7 @@ Classifier queries use only active authorized directories. File membership is ad
 
 Soft-deleted directories remain for approximately 30 days and may then be purged. The retention period may become configurable later. A later directory created at the same path normally receives a new identity.
 
-Active directory paths must be unique, preferably through a partial SQLite unique index where `is_deleted = false`. Permanent purge may use `ON DELETE SET NULL` for historical `classifications.suggested_directory_id`; this is finalized in the migration audit.
+Active directory paths are unique through a partial SQLite unique index where `is_deleted = false`, written as raw SQL in EF migrations. Purge is conditional on being unreferenced, with `ON DELETE SET NULL` for the historical `classifications` references ([ADR-0007](adr/ADR-0007-schema-and-file-identity.md), [ADR-0013](adr/ADR-0013-post-review-reconciliation.md)).
 
 Reconciliation runs at daemon startup, after relevant configuration reloads, and through an explicit manual command if exposed. Periodic full reconciliation is deferred. If a rename happened while the daemon was offline and identity cannot be established reliably, V1 treats the old directory as deleted and the discovered directory as new.
 
@@ -363,13 +364,13 @@ Observed user-driven renames are reconciled with identity and scope checks. Opti
 
 Application execution validates current source state, file-management scope, temporary exclusion, mode, canonical authorization, parent identity, filename availability, and applicable approval before mutation. It records durable history and the outcome. SQLite and filesystem changes do not form one atomic transaction.
 
-Per-file moves remain synchronous for normal local operations. Group creation/regrouping needs an explicit plan containing its fixed membership and destinations before execution. Exact plan persistence and group-level review schemas are open. Do not claim a series of file moves is atomic.
+Per-file moves remain synchronous for normal local operations. Group creation/regrouping needs an explicit plan containing its fixed membership and destinations before execution. Plan persistence and group-level schemas are frozen in Revision 9 and Contract v1 ([ADR-0007](adr/ADR-0007-schema-and-file-identity.md), [ADR-0008](adr/ADR-0008-decision-contract.md)). Do not claim a series of file moves is atomic.
 
 Required behavior:
 
 - Uncertainty leaves the current file untouched pending review.
 - A temporary-folder relocation cancels pending organization rather than causing a retry into a new destination.
-- A filename collision never overwrites; surface it for review.
+- A filename collision never overwrites; it surfaces as a distinct conflict review category with explicit `resolve --as` tie-breaking and no automatic renaming ([ADR-0018](adr/ADR-0018-collision-review-ux.md)).
 - A disappeared root/mount is not blindly recreated.
 - A stale target or changed file invalidates the stored action.
 - Semantic model failure degrades semantic-required work to review/failure while the host stays alive where possible.
@@ -401,7 +402,14 @@ The earlier persistence design has five tables: `categories`, `directories`, `fi
 
 ### 17.1 Existing design baseline
 
-The following DBML preserves the earlier baseline for reference. It is **not a finalized migration for the expanded requirements**.
+The DBML below preserves the earlier baseline for reference. The
+**authoritative current schema is Revision 9** in
+[database/schema.dbml](database/schema.dbml), decided in
+[ADR-0007](adr/ADR-0007-schema-and-file-identity.md), which extends the
+baseline with adoption provenance, durable grace timestamps, nested-parent
+intent, group plans with fixed membership and partial execution, user
+resolutions in the provenance chain, and database-level duplicate-plan
+prevention.
 
 ```dbml
 Enum file_status {
@@ -561,11 +569,11 @@ The existing file-only suggestion fields are insufficient to declare this work f
 
 ## 18. Configuration and setup
 
-TOML stores user intent. Both TUI and fully noninteractive CLI setup must supply an explicit global organization mode and a separate existing-file choice per destination. Later per-destination mode overrides are optional, distinct from adoption scope.
+TOML stores user intent. Both TUI and fully noninteractive CLI setup must supply an explicit global organization mode, a separate existing-file choice per destination, and a per-watch choice to organize files already present at setup time, with the observed count shown ([ADR-0017](adr/ADR-0017-concurrency-and-first-run.md)). Later per-destination mode overrides are optional, distinct from adoption scope.
 
 The [Configuration](configuration.md) document supplies the complete illustrative example and proposed destination records. Its syntax is a proposal, not a frozen parser contract. No silent static default, blanket new-folder approval switch, or universal minimum group count is introduced.
 
-The agreed one-minute post-completion grace period and temporary-folder exclusion apply regardless of whether their eventual settings use constants or configuration. Configurability is still open.
+The agreed one-minute post-completion grace period and temporary-folder exclusion apply as fixed product constants ([ADR-0009](adr/ADR-0009-configuration-freezes.md)); configurability is not open in V1.
 
 A complete candidate is parsed and validated before atomic replacement. Invalid updates preserve the last-known-good configuration. Validate IDs, references, destination choices, extension ambiguity, policy compatibility, allowed cleanup, localhost binding, and temporary exclusion. Pending actions use current authorization/mode/scope at execution.
 
@@ -603,20 +611,20 @@ Proposed status semantics include `200`, `201`, `204`, `400`, `401`, `403`, `404
 
 ## 20. Open design and implementation choices
 
-Resolve these without treating examples as approved answers:
+Resolve these without treating examples as approved answers. Most are now decided in the [decision records](adr/README.md): runtime technologies (ADR-0006), database and lifecycle persistence (ADR-0007), the decision contract (ADR-0008), TOML/bootstrap freezes (ADR-0009), noninteractive commands and output (ADR-0011), over-creation limits as the tunable `dev-v0` profile (ADR-0012), and the thesis subset, model roster, corpus, and targets (ADR-0001 through ADR-0005). The classification-flag interaction (below) is deferred to ADR-0010. Still genuinely open: naming-transform calibration detail, which proceeds under the ADR-0005 calibration protocol; adoption exclusions and rescans are decided ([ADR-0019](adr/ADR-0019-v1-runtime-remainder.md)).
 
-- Group coherence, navigational usefulness, subdivision evidence, activity/timing strategy, and single-file exceptions.
-- Limits against over-creation, their values, and configurability.
-- Parent selection and whether a plan can create multiple missing hierarchy levels.
-- Naming transformations, language, extraction, and any generative assistance.
-- Fine-grained destination exclusions, adoption scanning, and later adoption changes.
-- Grace configurability, temporary-folder provisioning/return behavior, and other-watch equivalents.
-- Interaction between rule classification flags and later grouping eligibility.
-- Concrete local model, training obligation, dataset size, and final experiment set.
-- Final TOML/DTO/database contracts and lifecycle/plan persistence.
-- Exact noninteractive commands, output/error formats, bootstrap ownership, and TUI layout.
-- Optional rename/merge priority, eligibility, collision handling, and reversal.
-- Final assessed thesis subset and numeric targets.
+- Group coherence and navigational usefulness: evidence and evaluation definitions for the calibration work.
+- Limits against over-creation: dev-v0 values exist ([ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)); calibration proceeds under the [ADR-0005](adr/ADR-0005-targets-and-protocol.md) protocol.
+- Parent selection and hierarchy depth: single-level creation and depth ≤ 3 are decided ([ADR-0009](adr/ADR-0009-configuration-freezes.md), [ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)).
+- Naming transformations: extractive only, ≤ 48 characters, source-language tokens ([ADR-0012](adr/ADR-0012-grouping-policy-dev-v0.md)); substring/abbreviation calibration remains.
+- Fine-grained destination exclusions, adoption scanning, and later adoption changes: decided — per-destination adoption, config flow for changes, reconcile as rescan, fine-grained exclusions as future work ([ADR-0019](adr/ADR-0019-v1-runtime-remainder.md)).
+- Grace configurability and temporary-folder provisioning/return behavior: decided ([ADR-0009](adr/ADR-0009-configuration-freezes.md), [ADR-0007](adr/ADR-0007-schema-and-file-identity.md)); other-watch equivalents remain open.
+- Interaction between rule classification flags and later grouping eligibility: deferred with a standing decision brief ([ADR-0010](adr/ADR-0010-NEEDS-DECISION-classify-flag-grouping-semantics.md)).
+- Concrete local model, training obligation, dataset size, and final experiment set: selected ([ADR-0003](adr/ADR-0003-model-roster-and-runtimes.md), [ADR-0004](adr/ADR-0004-evaluation-corpus.md)).
+- Database, lifecycle, and plan persistence: frozen ([ADR-0007](adr/ADR-0007-schema-and-file-identity.md)); the decision DTO: frozen ([ADR-0008](adr/ADR-0008-decision-contract.md)); bootstrap and setup flow: frozen ([ADR-0009](adr/ADR-0009-configuration-freezes.md)); the complete TOML parser surface and REST DTOs: to be finalized at implementation.
+- Exact noninteractive commands, output/error formats, and bootstrap ownership: frozen ([ADR-0011](adr/ADR-0011-cli-contract.md), [ADR-0009](adr/ADR-0009-configuration-freezes.md)); TUI layout remains pending the April window ([ADR-0001](adr/ADR-0001-thesis-slice-and-milestones.md)).
+- Optional rename/merge priority, eligibility, collision handling, and reversal: cut from thesis scope ([ADR-0001](adr/ADR-0001-thesis-slice-and-milestones.md)).
+- Final assessed thesis subset and numeric targets: decided ([ADR-0001](adr/ADR-0001-thesis-slice-and-milestones.md), [ADR-0005](adr/ADR-0005-targets-and-protocol.md)).
 
 Existing runtime implementation choices such as Linux libraries, unit files, installer mechanics, and calibration algorithms remain subject to the established architecture and measured behavior.
 
@@ -644,17 +652,19 @@ Do not turn a suggested implementation order into a claim that the unselected ne
 
 ## 23. Product V1 and BSc research profile
 
-The reviewed behavior defines product intent. The final subset assessed in the BSc thesis is not frozen by this revision.
+The reviewed behavior defines product intent. The final subset assessed in the BSc thesis is frozen by the decision records ([ADR-0001 through ADR-0005](adr/README.md)); this section records the relationship between those decisions and the product requirements.
 
 ### 23.1 Agreed product requirements
 
 Static/dynamic organization, confident automatic creation, adaptive nested grouping, recognizable names, category-root fallback, temporary-folder exclusion, the one-minute grace, per-destination adoption, both setup interfaces, and noninteractive CLI integration are requirements of the reviewed product. They are not optional merely because an earlier draft placed them in a stretch list.
 
-### 23.2 Thesis scope still to select
+### 23.2 Thesis scope
 
-Select an achievable executable slice and describe its relationship to those product requirements. Decide the supported content types, model/training contribution, dataset, experiment roster, runtime budget, interaction coverage, and release gates explicitly.
+The assessed slice and its relationship to the product requirements are recorded below; the supported content types, model/training contribution, dataset, experiment roster, runtime budget, interaction coverage, and release gates are decided in [ADR-0001 through ADR-0005](adr/README.md).
 
-No custom NN, frozen encoder, mandatory fine-tuning, fixed 300-500-item dataset, or required list of every model family is imposed. A comparative study or a task-adapted decision model remains possible.
+These selections were made on 2026-12-08 and are recorded in the [decision records](adr/README.md): the assessed slice and milestone cut lines ([ADR-0001](adr/ADR-0001-thesis-slice-and-milestones.md)), the research questions ([ADR-0002](adr/ADR-0002-research-questions.md)), the model roster including the evaluation-only hosted Jev reference ([ADR-0003](adr/ADR-0003-model-roster-and-runtimes.md)), the constructed corpus and Enron sanity track ([ADR-0004](adr/ADR-0004-evaluation-corpus.md)), and the pre-declared targets and evaluation protocol ([ADR-0005](adr/ADR-0005-targets-and-protocol.md)). This document retains the wider Product V1 requirements; the ADRs scope the assessed thesis deliverable within them.
+
+The earlier prohibition on pre-selecting an architecture is superseded by the decision records: [ADR-0003](adr/ADR-0003-model-roster-and-runtimes.md) selects the frozen-encoder roster and [ADR-0004](adr/ADR-0004-evaluation-corpus.md) the 300–500-document corpus. A comparative study remains the assessed design.
 
 ### 23.3 Optional extensions
 
@@ -679,7 +689,7 @@ The distinction between semantic similarity and filing preference matters. Relat
 
 ## 25. Shared decision contract
 
-Exact DTOs remain open. Implementations must share normalized evidence, action semantics, and provenance so results can be compared and safely executed.
+The exact DTOs are frozen as Decision Contract v1 ([contracts/decision-contract.v1.md](contracts/decision-contract.v1.md), [ADR-0008](adr/ADR-0008-decision-contract.md)). Implementations must share normalized evidence, action semantics, and provenance so results can be compared and safely executed.
 
 ### 25.1 Inputs
 
@@ -691,7 +701,7 @@ A group-level context additionally needs fixed candidate membership and current 
 
 The existing placement targets remain useful: `category_root`, `existing_folder`, and `new_folder`. A nested new-folder intent additionally identifies its known authorized parent. Reject/review is a policy outcome, not another arbitrary filesystem path.
 
-Adaptive organization also needs to distinguish keeping the current broad placement, waiting for group evidence, creating a subgroup, and proposing optional rename/merge changes. Their final action/plan schema is not yet frozen.
+Adaptive organization also needs to distinguish keeping the current broad placement, waiting for group evidence, creating a subgroup, and proposing optional rename/merge changes. The baseline action/plan schema is frozen as Contract v1 ([ADR-0008](adr/ADR-0008-decision-contract.md)); only the optional rename/merge extension remains unfrozen.
 
 Record model/version, preprocessing, input fingerprint, raw scores, calibrated/policy confidence where meaningful, and bounded reason codes. Include relevant candidate/group snapshots and policy identity in reproducibility records. Document text does not belong in normal logs or provenance fields.
 
@@ -741,7 +751,7 @@ An empty accepted set has undefined risk. Define action-specific correctness and
 
 ### 27.1 Dataset and labels
 
-Dataset size, language distribution, content types, and final taxonomy are not selected. Use legally available public/synthetic or appropriately permitted content; do not commit private source documents.
+Dataset size (300–500 documents) and the EN+HU language mix are selected ([ADR-0004](adr/ADR-0004-evaluation-corpus.md)); content types, taxonomy detail, and exact proportions belong to the January corpus plan. Use legally available public/synthetic or appropriately permitted content; do not commit private source documents.
 
 Labels may need more than one correct destination: useful groups, acceptable recognizable names, valid parent choices, appropriate broad-root retention, creation/subdivision opportunities, and review cases. A learned group utility model needs organizational judgments beyond file-to-folder labels.
 
@@ -749,7 +759,7 @@ Version item/group IDs, source relationships, snapshots, splits, sequence order,
 
 ### 27.2 Static and sequential scenarios
 
-Compare existing-destination routing, absent destinations, broad-root accumulation, and growth from coarse groups into useful nested subgroups. Include same-subject/different-course cases and folder-fragmentation failures.
+Compare existing-destination routing, absent destinations, broad-root accumulation, and growth from coarse groups into useful nested subgroups. Include same-subject/different-course cases and folder-fragmentation failures. Include a first-run backfill scenario: a watch configured over a large pre-existing collection, drained through the normal pipeline ([ADR-0017](adr/ADR-0017-concurrency-and-first-run.md)).
 
 Replay only current and permitted past evidence. Give each run the same initial directory state. New groups become later destinations; errors may affect future decisions. Report closed-loop runs separately from oracle-corrected or reviewer-assisted runs.
 
@@ -765,7 +775,7 @@ Exact commands, schemas, and selected scenarios remain to be implemented; exampl
 
 For the selected experiment, report placement quality, automatic precision/coverage/risk, review rate, useful/missed/unnecessary creation, fragmentation, name/parent acceptability, later reuse, and hierarchy stability. Include cold/warm latency, extraction/grouping costs, peak memory, total deployed model size, and training cost where applicable.
 
-Define denominators, action versus per-file metrics, undefined cases, uncertainty intervals where appropriate, and error categories. The final thesis metric roster and numeric targets remain a scope decision; no unmeasured performance promise is made.
+Define denominators, action versus per-file metrics, undefined cases, uncertainty intervals where appropriate, and error categories. Denominators are declared ([ADR-0013](adr/ADR-0013-post-review-reconciliation.md)); the metric roster and numeric targets are pre-declared in [ADR-0005](adr/ADR-0005-targets-and-protocol.md). No unmeasured performance promise is made.
 
 ## 28. Safety invariants and verification
 
@@ -787,7 +797,7 @@ The implementation must preserve:
 
 Fault scenarios include collisions, vanished mounts, nested symlink escape, repeated watcher events, changes after classification, temporary relocation during grace or pending work, mode/adoption changes, concurrent creation, interrupted grace/creation/group moves, database failure, undo conflicts, and optional unapproved restructure suggestions.
 
-Tests assert filesystem and durable state together. Precise group-plan and grace recovery schemas must be designed rather than inferred from passing file-move tests.
+Tests assert filesystem and durable state together. Group-plan and grace-recovery schemas are decided ([ADR-0007](adr/ADR-0007-schema-and-file-identity.md)); tests must assert them directly rather than inferring from passing file-move tests.
 
 ## 29. Reproducibility and provenance
 
@@ -805,7 +815,7 @@ Evaluation tests check schema/metric determinism, missing provenance, split leak
 
 The established repository baseline is restore, format verification, Release build, and tests. Slow model experiments and Docker filesystem scenarios run separately from fast checks as needed. See [Development](development.md).
 
-Performance comparisons separate cold start, warm inference, extraction, group/naming work, and total latency. Control resources and inputs, retain raw measurements, and record relevant cache state. Exact acceptance targets and the final thesis test roster remain to be selected.
+Performance comparisons separate cold start, warm inference, extraction, group/naming work, and total latency. Control resources and inputs, retain raw measurements, and record relevant cache state. Acceptance targets are pre-declared ([ADR-0005](adr/ADR-0005-targets-and-protocol.md)); the experiment set is selected ([ADR-0003](adr/ADR-0003-model-roster-and-runtimes.md), [ADR-0004](adr/ADR-0004-evaluation-corpus.md)).
 
 ## 31. Completion and unresolved scope
 
@@ -817,7 +827,7 @@ Performance comparisons separate cold start, warm inference, extraction, group/n
 - [ ] Dynamic mode creates useful recognizable nested groups and can regroup eligible files later.
 - [ ] Static mode creates no classifier-proposed folders.
 - [ ] The selected grouping policy avoids unnecessary fragmentation without a universal count gate.
-- [ ] Setup obtains mode and separate per-destination adoption choices through TUI and CLI.
+- [ ] Setup obtains mode, separate per-destination adoption choices, and per-watch existing-file choices through TUI and CLI ([ADR-0017](adr/ADR-0017-concurrency-and-first-run.md)).
 - [ ] CLI setup and operation can run fully noninteractively.
 - [ ] History, safe moves, review, undo, and recovery preserve the stated invariants.
 - [ ] New durable behavior is represented by reviewed contracts and migrations.
@@ -826,9 +836,11 @@ Performance comparisons separate cold start, warm inference, extraction, group/n
 
 If implemented, rename/merge suggestions show affected files and require approval. Per-destination mode overrides remain a later toggleable feature. Neither is a mandatory thesis gate by default.
 
-### 31.3 Thesis completion still to define
+### 31.3 Thesis completion criteria
 
-Before claiming thesis completion, select and document its assessed product slice, AI contribution, dataset/splits, experiment roster, metrics/targets, resource budget, and reproduction procedure. Do not substitute the earlier unapproved mandatory neural architecture or model catalogue.
+The assessed product slice, AI contribution, dataset/splits, experiment roster, metrics/targets, resource budget, and reproduction procedure are recorded in [ADR-0001 through ADR-0005](adr/README.md). Do not substitute the earlier unapproved mandatory neural architecture or model catalogue.
+
+These selections are recorded in ADR-0001 through ADR-0005 (2026-12-08); thesis completion is claimed against those records and the checkpoint cut lines they contain.
 
 ### 31.4 Documentation integrity
 
