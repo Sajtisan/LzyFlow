@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lzyflow.dev/contracts/decision-v1.schema.json",
+  "title": "LzyFlow Decision Contract v1",
+  "description": "Normalized decision envelope shared by the experiment harness, the daemon policy executor, and the replay runner. Frozen by ADR-0008; corrected in place 2026-12-08 by ADR-0013 before any consumer existed. Models emit semantic intent by database identity; plan membership is identity-only and path snapshots are executor-computed, so executable paths from model output are unrepresentable.",
+  "type": "object",
+  "required": ["contract_version", "kind", "context", "intent", "provenance", "policy_outcome"],
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": { "const": "1" },
+    "kind": { "enum": ["file_placement", "group_action"] },
+    "context": { "$ref": "#/$defs/context" },
+    "intent": { "$ref": "#/$defs/intent" },
+    "provenance": { "$ref": "#/$defs/provenance" },
+    "policy_outcome": {
+      "description": "Computed by the policy layer under the frozen policy profile; never emitted by a decision maker.",
+      "enum": ["auto_execute", "review", "wait", "reject"]
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "file_placement" } }, "required": ["kind"] },
+      "then": {
+        "properties": {
+          "intent": { "properties": { "action": { "enum": ["place", "none_fits"] } } },
+          "context": { "not": { "required": ["group"] } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "group_action" } }, "required": ["kind"] },
+      "then": {
+        "properties": {
+          "intent": { "properties": { "action": { "enum": ["create_group", "subdivide", "regroup", "none_fits"] } } },
+          "context": { "required": ["group"] }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "folder_label": {
+      "description": "Single path segment: no separators, no traversal, no control characters.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!(\\.\\.|\\.)$)[^/\\u0000-\\u001f\\u007f\\\\]+$"
+    },
+    "context": {
+      "type": "object",
+      "required": ["file", "scope", "candidates"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "object",
+          "required": ["name", "size_bytes", "text", "text_sha256"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "extension": { "type": "string" },
+            "size_bytes": { "type": "integer", "minimum": 0 },
+            "origin_url": { "type": ["string", "null"] },
+            "referrer_url": { "type": ["string", "null"] },
+            "text": {
+              "description": "Normalized text evidence: UTF-8 with replacement, whitespace-normalized, at most 4000 characters. Empty string when extraction failed or is unsupported (contributing uncertainty). Transient: consumers persist only text_sha256 and the length; the text itself is never stored or logged.",
+              "type": "string",
+              "maxLength": 4000
+            },
+            "text_sha256": { "$ref": "#/$defs/sha256" }
+          }
+        },
+        "scope": {
+          "type": "object",
+          "description": "discovered = initial-placement eligibility via the watch rule; placed/adopted = later grouping eligibility per provenance (ADR-0007).",
+          "required": ["mode", "category_key", "destination_key", "management_scope"],
+          "additionalProperties": false,
+          "properties": {
+            "mode": { "enum": ["static", "dynamic"] },
+            "category_key": { "type": "string", "minLength": 1 },
+            "destination_key": { "type": "string", "minLength": 1 },
+            "management_scope": { "enum": ["discovered", "placed", "adopted"] }
+          }
+        },
+        "candidates": {
+          "description": "Active, authorized, in-scope directories only.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["directory_id", "label", "depth"],
+            "additionalProperties": false,
+            "properties": {
+              "directory_id": { "type": "integer" },
+              "label": { "type": "string" },
+              "depth": { "type": "integer", "minimum": 0 },
+              "prototype_keywords": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "group": {
+          "description": "Present only for kind=group_action: fixed membership and hierarchy context.",
+          "type": "object",
+          "required": ["parent_directory_id", "member_file_ids"],
+          "additionalProperties": false,
+          "properties": {
+            "parent_directory_id": { "type": "integer" },
+            "member_file_ids": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "integer" }
+            },
+            "hierarchy_context": { "type": "object" }
+          }
+        }
+      }
+    },
+    "intent": {
+      "type": "object",
+      "required": ["action"],
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": ["place", "create_group", "subdivide", "regroup", "none_fits"]
+        },
+        "target": {
+          "anyOf": [
+            { "enum": ["category_root", "existing_folder", "new_folder"] },
+            { "type": "null" }
+          ]
+        },
+        "directory_id": { "type": ["integer", "null"] },
+        "parent_directory_id": { "type": ["integer", "null"] },
+        "folder_label": { "anyOf": [{ "$ref": "#/$defs/folder_label" }, { "type": "null" }] },
+        "plan_members": {
+          "description": "Fixed membership by file identity. Path snapshots are computed by the executor from durable state at execution time; decision makers never emit paths.",
+          "anyOf": [
+            { "type": "array", "minItems": 1, "items": { "type": "integer" } },
+            { "type": "null" }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "action": { "const": "place" } }, "required": ["action"] },
+          "then": {
+            "required": ["target", "directory_id"],
+            "properties": {
+              "target": { "enum": ["category_root", "existing_folder"] },
+              "directory_id": { "type": "integer" },
+              "folder_label": { "type": "null" },
+              "parent_directory_id": { "type": "null" },
+              "plan_members": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "action": { "enum": ["create_group", "subdivide"] } }, "required": ["action"] },
+          "then": {
+            "required": ["target", "parent_directory_id", "folder_label", "plan_members"],
+            "properties": {
+              "target": { "const": "new_folder" },
+              "directory_id": { "type": "null" },
+              "parent_directory_id": { "type": "integer" },
+              "folder_label": { "$ref": "#/$defs/folder_label" },
+              "plan_members": { "type": "array", "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "action": { "const": "regroup" } }, "required": ["action"] },
+          "then": {
+            "required": ["target", "plan_members"],
+            "properties": {
+              "target": { "enum": ["new_folder", "existing_folder"] },
+              "plan_members": { "type": "array", "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "action": { "const": "regroup" }, "target": { "const": "new_folder" } }, "required": ["action", "target"] },
+          "then": {
+            "required": ["parent_directory_id", "folder_label"],
+            "properties": {
+              "directory_id": { "type": "null" },
+              "parent_directory_id": { "type": "integer" },
+              "folder_label": { "$ref": "#/$defs/folder_label" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "action": { "const": "regroup" }, "target": { "const": "existing_folder" } }, "required": ["action", "target"] },
+          "then": {
+            "required": ["directory_id"],
+            "properties": {
+              "directory_id": { "type": "integer" },
+              "parent_directory_id": { "type": "null" },
+              "folder_label": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "action": { "const": "none_fits" } }, "required": ["action"] },
+          "then": {
+            "required": ["target", "directory_id", "parent_directory_id", "folder_label", "plan_members"],
+            "properties": {
+              "target": { "type": "null" },
+              "directory_id": { "type": "null" },
+              "parent_directory_id": { "type": "null" },
+              "folder_label": { "type": "null" },
+              "plan_members": { "type": "null" }
+            }
+          }
+        }
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["classifier_key", "classifier_version", "preprocessing_version", "input_fingerprint", "raw_scores", "reason_codes", "policy_profile"],
+      "additionalProperties": false,
+      "properties": {
+        "classifier_key": {
+          "description": "b0_root | b1_rules | b2_semantic | b3_hybrid | b4_jev | user",
+          "type": "string", "minLength": 1
+        },
+        "classifier_version": { "type": "string", "minLength": 1 },
+        "preprocessing_version": { "type": "string", "minLength": 1 },
+        "input_fingerprint": { "$ref": "#/$defs/sha256" },
+        "raw_scores": {
+          "description": "Bounded score object in the classifier's declared score space; at most 16 properties.",
+          "type": "object",
+          "maxProperties": 16
+        },
+        "runner_up": { "type": "object" },
+        "calibrated_confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "reason_codes": {
+          "description": "Bounded: at most 8 codes, each at most 64 characters; never document text.",
+          "type": "array",
+          "maxItems": 8,
+          "items": { "type": "string", "maxLength": 64 }
+        },
+        "policy_profile": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

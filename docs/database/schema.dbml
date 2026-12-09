@@ -1,3 +1,30 @@
+// LzyFlow SQLite schema — Revision 9 baseline
+// Decided: 2026-12-08 (ADR-0007). Supersedes the Revision 8 five-table baseline.
+//
+// Closes the technical-design §17.3 migration audit:
+//   - adoption and placement provenance (files.origin, origin_destination_key)
+//   - durable completion/grace eligibility across restart (completed_at,
+//     grace_eligible_at; stability counters remain transient)
+//   - nested-parent intent (classifications.suggested_parent_directory_id)
+//   - fixed group membership and partial multi-file execution
+//     (group_plans, group_plan_members)
+//   - review snapshots and human decisions in one provenance chain
+//     (classifications.status = resolved_by_user)
+//   - active-path uniqueness, plan-duplicate prevention, purge behavior, and
+//     staleness revalidation as partial indexes / snapshot columns
+//
+// Deliberately absent: watches/rules/destinations tables (TOML owns user
+// intent; the DB stores only destination_key provenance strings), document
+// text (never persisted), rename/merge plan tables (cut by ADR-0001).
+//
+// File identity in V1 is path-relative plus staleness snapshots
+// (file_operations.source_size, source_mtime_at_record); there is no
+// cross-move inode/hash tracking (ADR-0007).
+//
+// In EF Core migrations, partial unique indexes and the purge
+// ON DELETE SET NULL behavior are written as raw SQL inside the generated
+// migrations (ADR-0006).
+
 Enum file_status {
   detected
   waiting_for_stability
@@ -10,6 +37,13 @@ Enum file_status {
   completed
   failed
   ignored
+  missing           // externally removed; not an operation error
+}
+
+Enum file_origin {
+  discovered        // present at discovery; not yet authorized for management
+  placed            // placed by a completed LzyFlow operation
+  adopted           // pre-existing file included by the destination's setup choice
 }
 
 Enum classification_stage {
@@ -21,6 +55,14 @@ Enum classification_status {
   accepted
   escalated
   needs_review
+  resolved_by_user  // the user's review resolution; approval executes stored intent
+}
+
+Enum classification_action {
+  place
+  create_group
+  subdivide
+  regroup
 }
 
 Enum classification_target {
@@ -29,7 +71,26 @@ Enum classification_target {
   new_folder
 }
 
+Enum plan_status {
+  pending
+  approved
+  executing
+  partial           // some members moved, some failed/skipped/conflicted
+  completed
+  failed
+  invalidated       // authority/mode/scope/parent changed before execution
+}
+
+Enum member_status {
+  pending
+  moved
+  failed
+  skipped           // invalidated before its own execution attempt
+  conflict          // destination collision surfaced for review
+}
+
 Enum operation_status {
+  in_progress        // journal state: written when an action is authorized, before mutation (ADR-0016)
   completed
   failed
 }
@@ -51,6 +112,7 @@ Table directories {
   indexes {
     category_id
     is_deleted
+    (path) [unique, where: "is_deleted = false"]   // raw SQL partial index in EF
   }
 }
 
@@ -62,6 +124,13 @@ Table files {
 
   status file_status [not null]
 
+  origin file_origin [not null, default: discovered]
+  origin_destination_key text
+
+  completed_at datetime                            // when completion was established
+  grace_eligible_at datetime                       // completed_at + grace; durable
+  last_seen_at datetime                            // last sweep observation
+
   source_url text
   referrer_url text
 
@@ -71,6 +140,8 @@ Table files {
   indexes {
     directory_id
     status
+    origin
+    (directory_id, file_name) [unique, where: "status != 'missing'"]
   }
 }
 
@@ -83,15 +154,83 @@ Table classifications {
   stage classification_stage [not null]
   status classification_status [not null]
 
+  action classification_action
   target classification_target
 
   suggested_directory_id integer
+  suggested_parent_directory_id integer            // known authorized nested parent
   suggested_folder_name text
 
+  plan_id integer
+
   confidence real
+  raw_score real
+  runner_up_raw_score real
+
+  classifier_key text
+  classifier_version text
+  preprocessing_version text
+  input_fingerprint text
+  reason_codes text
+
+  policy_profile text                 // ADR-0016: provenance closure
+  raw_scores_json text                // canonical JSON serialization of the bounded score object
+  evidence_text_chars integer         // retained length of normalized text evidence; the text itself is never stored
+  evidence_text_sha256 text           // retained hash of normalized text evidence
+
+  created_at datetime [not null]
 
   indexes {
     file_id
+    plan_id
+  }
+}
+
+Table group_plans {
+  id integer [pk, increment]
+
+  // not null while the plan is active (pending/approved/executing); set NULL
+  // at terminalization (completed/failed/invalidated), retaining
+  // parent_path_snapshot — ADR-0016 resolves the directory-purge FK that
+  // terminal plans would otherwise violate.
+  parent_directory_id integer
+  parent_path_snapshot text                        // captured at terminalization
+  proposed_folder_name text [not null]             // single validated label
+  destination_key text [not null]
+
+  created_directory_id integer                     // identity of the directory this plan created; historical link — becomes NULL at directory purge (ADR-0016)
+
+  status plan_status [not null]
+
+  created_at datetime [not null]
+  decided_at datetime
+  completed_at datetime
+
+  indexes {
+    parent_directory_id
+    created_directory_id
+    (parent_directory_id, proposed_folder_name) [unique, where: "status in ('pending', 'approved', 'executing')"]
+  }
+}
+
+Table group_plan_members {
+  id integer [pk, increment]
+
+  plan_id integer [not null]
+  file_id integer [not null]
+
+  source_path text [not null]                      // snapshots at plan time
+  destination_path text [not null]
+
+  member_status member_status [not null, default: pending]
+  operation_id integer
+
+  indexes {
+    plan_id
+    (plan_id, file_id) [unique]
+    // ADR-0013: a file belongs to at most one pending plan — cross-plan
+    // competing moves are database-prevented.
+    (file_id) [unique, where: "member_status = 'pending'"]
   }
 }
 
@@ -99,18 +238,31 @@ Table file_operations {
   id integer [pk, increment]
 
   file_id integer [not null]
+  plan_id integer
+  classification_id integer                        // the stored decision this operation executes (ADR-0016)
 
   source_path text [not null]
   destination_path text [not null]
 
+  // journal semantics (ADR-0016): rows are written with status
+  // in_progress and their staleness snapshots when the action is
+  // authorized — approval or confident auto-execution — BEFORE any
+  // filesystem mutation; recovery reconciles in_progress rows at startup.
   status operation_status [not null]
   error_message text
+
+  source_size integer [not null]                   // staleness snapshot at authorization time; required on every journal row (ADR-0016)
+  source_mtime_at_record datetime [not null]
+
+  undo_of_operation_id integer                     // undo = fresh validated reverse row
 
   created_at datetime [not null]
   finished_at datetime
 
   indexes {
     file_id
+    plan_id
+    classification_id
     status
   }
 }
@@ -122,5 +274,29 @@ Ref: files.directory_id > directories.id
 Ref: classifications.file_id > files.id
 Ref: classifications.category_id > categories.id
 Ref: classifications.suggested_directory_id > directories.id
+Ref: classifications.suggested_parent_directory_id > directories.id
+Ref: classifications.plan_id > group_plans.id
+
+Ref: group_plans.parent_directory_id > directories.id
+Ref: group_plans.created_directory_id > directories.id
+
+Ref: group_plan_members.plan_id > group_plans.id
+Ref: group_plan_members.file_id > files.id
+Ref: group_plan_members.operation_id > file_operations.id
 
 Ref: file_operations.file_id > files.id
+Ref: file_operations.plan_id > group_plans.id
+Ref: file_operations.classification_id > classifications.id
+Ref: file_operations.undo_of_operation_id > file_operations.id
+
+// Purge behavior (ADR-0013, ADR-0016): a soft-deleted directory is purged
+// (hard delete) only when unreferenced — no file rows and no active plan
+// references remain. Otherwise the soft-deleted row persists indefinitely
+// (retention ~30 days is a minimum guideline, not a promise). Terminal
+// plans do not block purge: parent_directory_id is set NULL at
+// terminalization with parent_path_snapshot retained, and the historical
+// created_directory_id link becomes NULL at purge (ON DELETE SET NULL,
+// ADR-0016). At purge, classifications.suggested_directory_id and
+// classifications.suggested_parent_directory_id likewise become NULL
+// (ON DELETE SET NULL); file rows never dangle because their presence
+// blocks the purge; file_operations keep their path snapshots regardless.
