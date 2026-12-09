@@ -2,16 +2,21 @@
 
 **LzyFlow** is a local-first Linux file organizer that routes downloads into
 appropriate destinations and adapts the folder structure as related files
-accumulate. This is a specification-first BSc thesis project: the
-documentation in this repository is the authoritative record of everything
-decided so far.
+accumulate.
 
-> **Status:** specification complete; implementation beginning against the
-> [milestone calendar](docs/adr/ADR-0001-thesis-slice-and-milestones.md).
+> **Status:** specification complete — implementation is beginning against
+> the [milestone calendar](docs/adr/ADR-0001-thesis-slice-and-milestones.md).
 
-- **Documentation:** the [project hub](docs/README.md) — status, navigation,
-  and every decision record; start there
-- **Development:**
+## Documentation
+
+The repository currently emphasizes its specification: every load-bearing
+decision is recorded, dated, and cross-referenced. Start with the
+[project hub](docs/README.md) — status, reading paths, and the full
+decision landscape.
+
+## Development
+
+Targets the .NET 10 SDK on Linux:
 
 ```bash
 dotnet restore LzyFlow.slnx
@@ -20,4 +25,6 @@ dotnet test LzyFlow.slnx
 dotnet format LzyFlow.slnx --verify-no-changes   # before pull requests
 ```
 
-- **License:** [Apache License 2.0](LICENSE)
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
