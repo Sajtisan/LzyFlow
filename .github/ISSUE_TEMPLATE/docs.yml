@@ -25,7 +25,7 @@ body:
     attributes:
       label: Location
       description: File, section, page, or link affected by this issue.
-      placeholder: "e.g. docs/configuration.md — Hot Reload"
+      placeholder: "e.g. docs/design/configuration.md — Hot Reload"
     validations:
       required: false
 
